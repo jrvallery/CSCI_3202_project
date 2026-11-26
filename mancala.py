@@ -78,7 +78,8 @@ class Mancala:
         else:
             idx = self.p2_pits_index[0] + pit - 1
         return idx
-    
+
+
     def valid_move(self, pit: int) -> bool:
         """
         Function to check if the pit chosen by the current_player is a valid move.
@@ -89,7 +90,8 @@ class Mancala:
         idx = self.get_idx(pit)
 
         return self.board[idx] != 0
-        
+
+
     def random_move_generator(self) -> int | None:
         """
         Function to generate random valid moves with non-empty pits for the random player

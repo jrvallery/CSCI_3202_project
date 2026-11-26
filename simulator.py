@@ -1,4 +1,5 @@
 import random
+import time
 
 from mancala import Mancala
 from minimax import minimax
@@ -6,7 +7,8 @@ from minimax import minimax
 
 def choose_move(game: Mancala, depth_limit: int, maximizer: int, prune: bool) -> int | None:
     best_move = None
-    best_score = float("-inf")
+    best_score = -100000
+    alpha = -100000
 
     for i in range(1, game.pits_per_player + 1):
         if not game.valid_move(i):
@@ -15,13 +17,13 @@ def choose_move(game: Mancala, depth_limit: int, maximizer: int, prune: bool) ->
         state = game.save_state()
         try:
             game.play(i)
-            score = minimax(game, depth_limit, prune=prune, maximizer=maximizer)
+            score = minimax(game, depth_limit, prune=prune, alpha=alpha, maximizer=maximizer)
         finally:
             game.restore_state(state)
         if score > best_score: 
             best_score = score
             best_move = i
-
+        alpha = max(alpha, best_score)
     return best_move
 
  
@@ -29,15 +31,16 @@ def simulate_random_vs_random(
         game: Mancala, 
         number_of_games: int = 100, 
         seed: int = 109
-    ) -> tuple[dict[int, int], int, dict[int, int], dict[int, int]]:
-
+    ) -> tuple[dict[int, int], int, dict[int, int], dict[int, int], list[int]]:
+    
     random.seed(seed)
     wins = {1: 0, 2: 0}
     ties = 0
     turns = {1: 0, 2: 0}
     continuations = {1: 0, 2: 0}
-
+    game_times = []
     for game_number in range(number_of_games):
+        start = time.perf_counter()
         safety_counter = 0
         while not game.winning_eval():
             safety_counter += 1
@@ -64,8 +67,9 @@ def simulate_random_vs_random(
             wins[2] += 1
         else:
             ties += 1
-
-    return wins, ties, turns, continuations
+        end = time.perf_counter()
+        game_times.append(end - start)
+    return wins, ties, turns, continuations, game_times
 
 
 def simulate_minimax_vs_random(
@@ -74,15 +78,16 @@ def simulate_minimax_vs_random(
         seed: int = 109, 
         depth_limit: int = 2, 
         maximizer: int = 1
-    ) -> tuple[dict[int, int], int, dict[int, int], dict[int, int]]:
+    ) -> tuple[dict[int, int], int, dict[int, int], dict[int, int], list[int]]:
 
     random.seed(seed)
     wins = {1: 0, 2: 0}
     ties = 0
     turns = {1: 0, 2: 0}
     continuations = {1: 0, 2: 0}
-
+    game_times = []
     for game_number in range(number_of_games):
+        start = time.perf_counter()
         safety_counter = 0
         while not game.winning_eval():
             safety_counter += 1
@@ -113,8 +118,10 @@ def simulate_minimax_vs_random(
             wins[2] += 1
         else:
             ties += 1
+        end = time.perf_counter()
+        game_times.append(end - start)
 
-    return wins, ties, turns, continuations
+    return wins, ties, turns, continuations, game_times
 
 
 def simulate_ab_vs_random(
@@ -123,15 +130,16 @@ def simulate_ab_vs_random(
         seed: int = 109, 
         depth_limit: int = 2, 
         maximizer: int = 1
-    ) -> tuple[dict[int, int], int, dict[int, int], dict[int, int]]:
+    ) -> tuple[dict[int, int], int, dict[int, int], dict[int, int], list[int]]:
 
     random.seed(seed)
     wins = {1: 0, 2: 0}
     ties = 0
     turns = {1: 0, 2: 0}
     continuations = {1: 0, 2: 0}
-
+    game_times = []
     for game_number in range(number_of_games):
+        start = time.perf_counter()
         safety_counter = 0
         while not game.winning_eval():
             safety_counter += 1
@@ -163,4 +171,7 @@ def simulate_ab_vs_random(
         else:
             ties += 1
 
-    return wins, ties, turns, continuations
+        end = time.perf_counter()
+        game_times.append(end - start)
+
+    return wins, ties, turns, continuations, game_times

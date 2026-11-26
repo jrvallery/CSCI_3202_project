@@ -1,0 +1,235 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{microtype}
+\usepackage{tikz}
+\usepackage[hidelinks]{hyperref}
+\usetikzlibrary{arrows.meta,positioning}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.65em}
+
+\title{CSCI 3202 Course Project\\Mancala with Minimax and Alpha--Beta Pruning}
+\author{James Vallery}
+\date{November 13, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This project implements the assigned version of Mancala, a random player, a
+depth-limited minimax player, and an equivalent player using alpha--beta pruning.
+The game supports captures, end-of-game sweeping, and consecutive moves under the
+continuation rule.  In reproducible 100-game experiments, the depth-2 minimax
+player won 98\% of its games against random play, while both depth-5 agents and
+the depth-10 alpha--beta agent won all 100 games.  At depth 5, pruning reduced the
+number of evaluated nodes from 16.84 million to 2.40 million and reduced search
+time from 45.19 to 6.44 seconds while producing identical play.
+\end{abstract}
+
+\section{Application and implementation}
+
+The board is a list of 14 integers.  Indices 0--5 are Player 1's pits, index 6 is
+Player 1's mancala, indices 7--12 are Player 2's pits, and index 13 is Player 2's
+mancala.  The \texttt{Mancala} class validates moves, sows stones while skipping
+the opponent's mancala, performs captures, grants extra turns, detects terminal
+states, and sweeps remaining stones.  Its state-saving methods copy the board,
+current player, and move list so a search can try a move and then restore the
+position.  The command-line interface lets a human choose either seat and play
+against minimax.
+
+The random player uniformly selects one of the current player's nonempty pits.
+For reproducibility, all reported batches begin with seed 109; game $i$ uses seed
+$109+i$.  The AI's cutoff evaluation is
+\[
+ h(s)=\text{stones in the AI's mancala}-
+       \text{stones in the opponent's mancala}.
+\]
+At a completed game, a win has value $+100$, a loss $-100$, and a tie 0.  Legal
+moves are examined from pit 1 through pit 6, so equal-valued moves retain the
+lowest pit number.
+
+The search differs from an ordinary alternating implementation in one important
+way.  After simulating a move, it inspects \texttt{current\_player}: the child is
+a MAX node when the AI still has the move and a MIN node otherwise.  Consequently,
+a move ending in the player's mancala can create a MAX child of a MAX parent (or
+a MIN child of a MIN parent).  This is necessary to represent the continuation
+rule.  Alpha--beta uses the same recursion and utility but carries $\alpha$ and
+$\beta$ bounds and stops exploring a node when $\beta\leq\alpha$.
+
+The implementation uses only Python's standard library.  Its modules provide
+random choices, high-resolution timing, argument parsing, summary statistics,
+and system information for the test harness.  No external game or AI framework
+is used.  The algorithms
+were implemented using the course's AIMA search concepts and modified for the
+continuation rule described in the project specification \cite{assignment,aima}.
+
+\section{Experimental method}
+
+Every reported condition contains 100 complete games on a standard six-pit board
+with four initial stones per pit.  For AI-versus-random batches, the AI alternates
+between Player 1 and Player 2, preventing first-player advantage from being
+confused with AI strength.  A move is one pit selection, including selections
+made during an extra turn.  An extra turn is counted only when a nonterminal move
+leaves the same player to move again.  Search time covers move selection; batch
+time also includes random moves and game bookkeeping.  Node counts were obtained
+by instrumenting every recursive minimax call without changing the search logic.
+
+The tests ran with Python 3 on an Apple-silicon (arm64) Mac with 18.0 GiB RAM.
+The depth-10 workload was divided into four deterministic 25-game shards.  Their
+wall-clock completion time was 293.98 seconds (the slowest shard); their summed
+search time was 1158.86 seconds, or 19 minutes 18.86 seconds of serial work.
+Reporting both values makes the effect of parallel execution explicit.
+
+\section{Results}
+
+\subsection{Random baseline}
+
+The random baseline produced 50 Player 1 wins, 46 Player 2 wins, and 4 ties.  It
+averaged 40.89 moves and 5.32 extra turns per game.  These values fall within the
+specification's typical 100-game ranges: 38--58\% Player 1 wins, 36--55\% Player
+2 wins, 3--12\% ties, 38.5--42 moves, and 4.5--6.5 extra turns \cite{assignment}.
+This supports the correctness of the game engine and confirms a small observed
+first-player advantage of four percentage points in this sample.
+
+\subsection{AI performance}
+
+\begin{center}
+\begin{tabular}{lrrrrrr}
+\toprule
+Agent & Depth & W--L--T & Win & Moves/game & Search time & Nodes \\
+\midrule
+Minimax & 2  & 98--2--0  & 98\%  & 29.10 & 0.47 s & 173,612 \\
+Minimax & 5  & 100--0--0 & 100\% & 27.15 & 45.19 s & 16,840,181 \\
+Alpha--beta & 5  & 100--0--0 & 100\% & 27.15 & 6.44 s & 2,403,158 \\
+Alpha--beta & 10 & 100--0--0 & 100\% & 24.09 & 1158.86 s & 388,249,164 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+All win rates are measured from the AI's perspective.  The depth-2 AI is already
+far better than random chance, winning 98 games and achieving a mean score margin
+of $+23.64$ stones.  At depth 5 it won every game, shortened the mean game from
+29.10 to 27.15 moves, and increased its mean margin to $+25.62$.  The deeper
+search can anticipate more captures, extra turns, and terminal sweeps, although
+the improvement in win percentage is only two points because depth 2 was already
+near the 100\% ceiling.
+
+At depth 5, minimax and alpha--beta produced the same record, move count, and mean
+margin because pruning removes branches that cannot change the decision; it does
+not change minimax values.  Alpha--beta evaluated 85.7\% fewer nodes and was 7.0
+times faster in search time.  Using this measured speed ratio as a conservative
+projection, depth-10 minimax would require about $7.0(1158.86)=8112$ seconds,
+approximately 2 hours 15 minutes, for the same workload.  Actual time would vary
+with move ordering and machine load.
+
+At depth 10, alpha--beta again won all games and reduced the average length to
+24.09 moves.  Its mean score margin was $+23.02$, slightly below depth 5 despite
+equal win rate.  A deeper cutoff does not guarantee a larger heuristic margin in
+every sampled game: random responses differ among games, multiple moves may have
+the same cutoff value, and the heuristic measures banked stones rather than every
+strategic feature.  The result nevertheless shows consistently winning play.
+
+\begin{center}
+\begin{tikzpicture}[x=1.35cm,y=0.055cm]
+  \draw[-{Latex}] (0,0) -- (7,0) node[right]{search depth};
+  \draw[-{Latex}] (0,0) -- (0,110) node[above]{AI win rate (\%)};
+  \foreach \y in {0,20,40,60,80,100}
+    \draw (-0.08,\y) -- (0.08,\y) node[left=4pt]{\y};
+  \foreach \x/\label in {2/2,5/5,6/10}
+    \draw (\x,-2) -- (\x,2) node[below=5pt]{\label};
+  \draw[thick,blue] (2,98) -- (5,100) -- (6,100);
+  \fill[blue] (2,98) circle (2.2pt) node[above left]{98\%};
+  \fill[blue] (5,100) circle (2.2pt) node[above left]{100\%};
+  \fill[blue] (6,100) circle (2.2pt) node[above right]{100\%};
+\end{tikzpicture}
+
+\small Figure 1: AI win percentage against random play.  Depths 2 and 5 use
+minimax; depth 10 uses equivalent alpha--beta search.
+\end{center}
+
+\section{Continuation-rule verification}
+
+All eight supplied HW 6 rule tests passed: Player 1's extra turn, an ordinary
+player switch, Player 2's extra turn, a complete lap that skips the opponent's
+mancala, two consecutive extra turns, capture with a nonempty opposite pit,
+capture with an empty opposite pit, and a game-ending mancala move that grants no
+extra turn.  The random baseline's 5.32 nonterminal extra turns per game also lies
+inside the required range.
+
+The three required AI positions gave the following choices.  Both algorithms
+agree with the specified pit in every case.
+
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+Position & Depth & Minimax pit & Alpha--beta pit \\
+\midrule
+A & 1 & 5 & 5 \\
+B & 2 & 6 & 6 \\
+C & 2 & 6 & 6 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Each selected move earns an extra turn.  These results directly test the search
+change described above: the recursion assigns MAX or MIN from the player stored
+in the child state instead of blindly alternating at every ply.  In addition, 12
+reproducible reachable positions were checked at depth 4.  Minimax and alpha--beta
+always returned legal, identical moves, and neither search changed the caller's
+board after state restoration.
+
+\section{Example interaction}
+
+From the initial board, the human can run \texttt{python3 main.py --player 1
+--depth 4}.  The program prints both rows of pits and the two mancalas, prompts the
+human with the currently legal pit numbers, applies the move, and prints the new
+state.  When minimax moves, it prints the chosen pit; when either move ends in its
+own mancala, it announces another turn.  For example, selecting Player 1 pit 3
+from the initial position changes the board from
+\[
+[4,4,4,4,4,4,0,4,4,4,4,4,4,0]
+\]
+to
+\[
+[4,4,0,5,5,5,1,4,4,4,4,4,4,0],
+\]
+and Player 1 moves again because the last stone landed in Player 1's mancala.
+At termination, the program displays the swept board, final human and AI scores,
+and the winner.
+
+\section{Conclusion}
+
+This project showed me that a correct game model is the foundation of adversarial
+search.  Details that initially seem local---Player 2's index mapping, capturing
+when the opposite pit is empty, skipping the opposing mancala, and suppressing an
+extra turn after a terminal move---change the tree and therefore every AI result.
+Rule tests, random-play statistics, and fixed search positions were complementary:
+the unit tests isolated individual rules, aggregate statistics exposed systematic
+errors, and the fixed positions verified that the AI understood continuations.
+
+I also learned that minimax's conceptual simplicity can hide a large computational
+cost.  At depth 5, alpha--beta returned the same choices while visiting about
+one-seventh as many nodes and running about seven times faster.  This made the
+depth-10 experiment practical, although the exponential growth was still clear.
+Saving and restoring only the small pieces of game state avoided deep-copying an
+entire object, and deterministic seeds made algorithm comparisons repeatable.
+
+Finally, deeper search improved already strong play but did not produce a strictly
+increasing score margin.  Win rate, score margin, game length, node count, and
+time describe different aspects of performance and should be reported together.
+The finished agent satisfies the continuation rule, substantially outperforms the
+random baseline from either seat, and demonstrates why pruning is essential for
+looking farther ahead in a branching game tree.
+
+\begin{thebibliography}{9}
+\bibitem{assignment}
+CSCI 3202, \emph{Course Project}, Fall 2026, project specification, October 16,
+2026.
+
+\bibitem{aima}
+Stuart Russell and Peter Norvig, \emph{Artificial Intelligence: A Modern
+Approach}, 4th ed., Pearson, 2021, adversarial search chapter.
+\end{thebibliography}
+
+\end{document}

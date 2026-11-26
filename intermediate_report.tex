@@ -1,0 +1,72 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.65em}
+
+\title{CSCI 3202 Project Intermediate Report\\Mancala Random-Player Evaluation}
+\author{James Vallery}
+\date{October 30, 2026}
+
+\begin{document}
+\maketitle
+
+\section*{Project status}
+
+My project uses my Homework 6 Mancala implementation without changing its game logic. I
+used it to run 100 games between two random players and record wins, losses, ties, turns,
+and continuations. I used random seed 109 so the results can be reproduced.
+
+\section*{Testing}
+
+I reran all eight supplied Homework 6 rule tests. Six of the eight tests passed. The tests
+cover extra turns for both players, a normal player switch, a full
+lap that skips the opponent's mancala, consecutive continuation turns, both forms of
+capture, and a game-ending move into the player's own mancala. The failures were the
+Player 2 extra-turn case and the capture case in which the opposite pit is empty. The first
+failure is caused by Player 2's pit-index conversion. The second occurs because my current
+code only performs a capture when the opposite pit contains stones.
+
+I then ran 100 complete games with a random player in both seats. Every game terminated
+without an exception. A turn was counted each time a player selected a pit and distributed
+its stones. A continuation was counted when a completed, non-terminal move left the same
+player to move again. The results were:
+
+\begin{center}
+\begin{tabular}{lrr}
+\toprule
+Outcome & Player 1 & Player 2 \\
+\midrule
+Wins & 46 (46\%) & 42 (42\%) \\
+Losses & 42 (42\%) & 46 (46\%) \\
+Ties & 12 (12\%) & 12 (12\%) \\
+\midrule
+Average turns per game & 22.57 & 22.22 \\
+Average continuations per game & 3.12 & 3.32 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Across both players, a game averaged 44.79 turns and 6.44 continuations. As consistency
+checks, the two players' wins and losses mirror each other, each outcome row totals 100
+games, and the per-player turn and continuation averages sum to the reported combined
+averages.
+
+\section*{First-move advantage}
+
+This experiment shows a small observed first-move advantage for random play. Player 1 won
+46\% of games while Player 2 won 42\%, so the first player won 4 percentage points more
+often in this particular 100-game sample. Because both policies are random, the sample is
+limited, and two rule tests currently fail, this difference is not proof of an inherent
+first-move advantage. The rule defects should be fixed before drawing a firm conclusion.
+
+\section*{Remaining work}
+
+The random-player implementation and 100-game experiment run without errors. My first
+priority for the next project stage is to correct Player 2's pit-index conversion and the
+empty-opposite-pit capture behavior, then confirm that all eight tests pass. After that, I
+plan to add stronger decision-making agents and compare them against the random baseline.
+
+\end{document}
